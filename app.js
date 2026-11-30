@@ -893,7 +893,8 @@ function bindRTE(sh, ed, onChange) {
 const DEF_NOTE_CATS = [
   { id: 'general', name: 'Général', color: '#8e8e93' },
   { id: 'cfe', name: 'Formation CFE', color: '#5b5bd6' },
-  { id: 'cours', name: 'Cours', color: '#ff9500' }
+  { id: 'cours', name: 'Cours', color: '#ff9500' },
+  { id: 'is', name: 'Formation IS', color: '#34c759' }
 ];
 function ensureNoteCats() {
   if (!Array.isArray(S.noteCats) || !S.noteCats.length) S.noteCats = DEF_NOTE_CATS.map(c => ({ ...c }));
@@ -978,6 +979,52 @@ const NOTE_TEMPLATES = [
       <h2>Exemples vus en formation</h2><ol><li> </li></ol>
       <h2>Questions à poser</h2><ul class="checklist"><li> </li></ul>
       <h2>À retenir</h2><blockquote> </blockquote>`
+  },
+  {
+    id: 'is-formation', name: 'Notes de formation acomptes d’IS', desc: 'Prise de notes rapide pendant la formation, rangée par thème', icon: '🧾', cat: 'is',
+    title: () => `Formation acomptes d’IS – ${fmt(todayK(), { day: 'numeric', month: 'long' })}`,
+    html: () => `${fields(['Formateur', 'Date'])}
+      <h2>Qui doit verser des acomptes ?</h2><ul><li> </li></ul>
+      <h2>Calcul : bénéfice et IS de référence</h2><ul><li> </li></ul>
+      <h2>Échéances et calendrier</h2><ul><li> </li></ul>
+      <h2>Contribution sociale sur l’IS</h2><ul><li> </li></ul>
+      <h2>Modulation / dispense d’un acompte</h2><ul><li> </li></ul>
+      <h2>Solde, liquidation et excédent</h2><ul><li> </li></ul>
+      <h2>Formulaires et télépaiement</h2><ul><li> </li></ul>
+      <h2>Retards, pénalités et intérêts</h2><ul><li> </li></ul>
+      <h2>Exemples chiffrés vus en formation</h2><ol><li> </li></ol>
+      <h2>Questions à poser</h2><ul class="checklist"><li> </li></ul>
+      <h2>À retenir</h2><blockquote> </blockquote>`
+  },
+  {
+    id: 'is-fiche', name: 'Fiche de contrôle acompte d’IS', desc: 'Contrôle d’un acompte client avant paiement, point par point', icon: '✅', cat: 'is',
+    title: () => 'Acompte IS – ',
+    html: () => `<h2>Identification</h2>${fields(['Client / dénomination', 'SIREN', 'Exercice en cours (dates)', 'Date de clôture', 'Acompte concerné (n° et échéance)', 'Collaborateur', 'Date de contrôle'])}
+      <blockquote>Coche une ligne quand le point est <b>conforme</b>. Écris « À vérifier » ou « N/A » dans Obs. sinon. Les règles sont à confirmer avec ce qui est vu en formation.</blockquote>
+      <h2>1. Exercice de référence</h2>${chk([
+        'Dernier exercice clos identifié (liasse / relevé de solde disponible).',
+        'Durée de l’exercice de référence vérifiée (exercice de plus ou moins de 12 mois : retraitement éventuel).',
+        'Bénéfice de référence et taux applicables relevés.',
+        'IS de référence calculé et rapproché de la liquidation de l’exercice précédent.'])}
+      <h2>2. Obligation de verser</h2>${chk([
+        'Seuil de dispense (IS de référence faible) vérifié.',
+        'Situation particulière examinée (première année, exercice déficitaire, changement de régime).',
+        'Contribution sociale sur l’IS : assujettissement et acomptes propres examinés.'])}
+      <h2>3. Montant et échéance</h2>${chk([
+        'Montant de l’acompte calculé à partir de l’IS de référence.',
+        'Régularisation éventuelle sur l’acompte suivant (nouvel exercice clos entre-temps).',
+        'Date limite de paiement reprise selon la date de clôture.',
+        'Crédits d’impôt / créances imputables identifiés.'])}
+      <h2>4. Modulation ou dispense</h2>${chk([
+        'Estimation de l’IS de l’exercice en cours réalisée si une modulation est envisagée.',
+        'Risque de majoration en cas de sous-estimation évalué et expliqué au client.',
+        'Décision de modulation validée par le responsable.'])}
+      <h2>5. Paiement et traçabilité</h2>${chk([
+        'Relevé d’acompte établi et télépayé depuis l’espace professionnel.',
+        'Compte bancaire de prélèvement et montant confirmés avec le client.',
+        'Preuve de paiement archivée au dossier.',
+        'Tableau de suivi des acomptes mis à jour.'])}
+      <h2>Anomalies / remarques</h2><ol><li> </li></ol>`
   },
   {
     id: 'cours', name: 'Prise de notes de cours', desc: 'Plan, définitions, exemples et points à retenir', icon: '📚', cat: 'cours',
