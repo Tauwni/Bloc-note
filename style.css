@@ -684,3 +684,20 @@ body.auth-on{overflow:hidden}
   .rsel::after{top:13px}
   .rsep{height:18px;margin:0 2px}
 }
+
+/* Catégories et modèles de notes */
+.ncard small .dot{display:inline-block;width:8px;height:8px;vertical-align:0}
+.ncatrow{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.ncatrow .ic{width:16px;height:16px}
+.ncatrow select{border:1px solid var(--line2);background:var(--surface2);border-radius:10px;height:34px;padding:0 10px;font-weight:600;font-size:14px}
+.tpl-list{gap:10px}
+.tpl{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line2);background:var(--surface);transition:background .15s,transform .1s,border-color .15s}
+.tpl:hover{background:var(--surface2);border-color:var(--accent)}
+.tpl:active{transform:scale(.98)}
+.tpl-ic{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:24px;background:var(--soft)}
+.tpl div{flex:1;min-width:0}
+.tpl b{display:block;font-size:16px}
+.tpl small{color:var(--muted);font-size:13px}
+.tpl>.ic{color:var(--muted)}
+.tpl-sub{margin:10px 2px 0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sh-body>*{flex-shrink:0}

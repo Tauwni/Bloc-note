@@ -27,7 +27,7 @@
   function merge(local, remote) {
     if (!remote) return local;
     const out = { ...remote, set: local.set || remote.set };
-    ['lists', 'tasks', 'slots', 'notes'].forEach(k => {
+    ['lists', 'tasks', 'slots', 'notes', 'noteCats'].forEach(k => {
       const m = new Map((remote[k] || []).map(x => [x.id, x]));
       (local[k] || []).forEach(x => m.set(x.id, x));
       out[k] = [...m.values()];

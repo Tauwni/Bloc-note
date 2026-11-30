@@ -111,6 +111,7 @@ window.BN = {
     S.set = { ...DEF_SET, ...(S.set || {}) };
     ['lists', 'tasks', 'slots', 'notes'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
     S.tasks.forEach((t, i) => { t.order ??= i; t.tags ??= []; t.subs ??= []; t.notes ??= ''; t.time ??= ''; t.due ??= ''; });
+    if (typeof ensureNoteCats === 'function') ensureNoteCats();
     saveLocal();
   },
   clear: () => { S = seed(); S.tasks = []; S.notes = []; try { localStorage.removeItem(KEY); localStorage.removeItem('blocnote_tasks'); localStorage.removeItem('blocnote_notes'); } catch (e) { /* */ } },
@@ -122,7 +123,7 @@ const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem(
 const ui = {
   view: pref('view') || 'today',
   f: { q: '', status: 'open', when: 'all', prio: -1, list: 'all', sort: pref('sort') || 'manual' },
-  week: 0, day: null, noteQ: ''
+  week: 0, day: null, noteQ: '', noteCat: 'all'
 };
 
 /* ---------- Helpers métier ---------- */
@@ -500,17 +501,22 @@ function vPlanning() {
 function vNotes() {
   return `<div class="fadein stagger">
   <header class="head"><div><h1>Notes</h1><p id="ncount"></p></div><div class="actions hide-narrow"><button class="btn primary" data-act="newNote">${ic('plus')} Nouvelle note</button></div></header>
-  <div class="toolbar"><label class="search">${ic('search')}<input id="nq" type="search" placeholder="Rechercher dans les notes…" value="${esc(ui.noteQ)}" autocomplete="off"></label></div>
+  <div class="toolbar"><label class="search">${ic('search')}<input id="nq" type="search" placeholder="Rechercher dans les notes…" value="${esc(ui.noteQ)}" autocomplete="off"></label>
+    <div class="chips"><button class="chip ${ui.noteCat === 'all' ? 'on' : ''}" data-act="noteCat" data-v="all">${ic('layers')}Toutes<em>${S.notes.length}</em></button>
+    ${S.noteCats.map(c => `<button class="chip ${ui.noteCat === c.id ? 'on' : ''}" data-act="noteCat" data-v="${c.id}"><i class="dot" style="--c:${c.color}"></i>${esc(c.name)}<em>${S.notes.filter(n => n.cat === c.id).length}</em></button>`).join('')}
+    <button class="chip" data-act="newNoteCat">${ic('plus')}Catégorie</button>
+    ${ui.noteCat !== 'all' ? `<button class="chip" data-act="editNoteCat" data-id="${ui.noteCat}">${ic('edit')}Modifier</button>` : ''}</div></div>
   <div id="nlist"></div></div>`;
 }
 function renderNotes() {
   const box = $('#nlist'); if (!box) return;
+  ensureNoteCats();
   const q = ui.noteQ.toLowerCase();
-  const a = S.notes.filter(n => !q || (n.title + ' ' + n.body).toLowerCase().includes(q)).sort((x, y) => (y.pin - x.pin) || y.upd - x.upd);
+  const a = S.notes.filter(n => (ui.noteCat === 'all' || n.cat === ui.noteCat) && (!q || (n.title + ' ' + n.body).toLowerCase().includes(q))).sort((x, y) => (y.pin - x.pin) || y.upd - x.upd);
   $('#ncount').textContent = `${S.notes.length} note${S.notes.length > 1 ? 's' : ''}`;
   box.innerHTML = a.length ? `<div class="ngrid">${a.map(n => `<button class="card ncard" ${n.color ? `style="--c:${n.color}"` : ''} data-act="editNote" data-id="${n.id}">
       <h3>${n.pin ? ic('pin') : ''}<span>${esc(n.title || 'Sans titre')}</span></h3><div class="nprev">${n.html != null ? cleanHTML(n.html.slice(0, 4000)) : textToHTML(n.body.slice(0, 400))}</div>
-      <small>${new Date(n.upd).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${new Date(n.upd).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small></button>`).join('')}</div>`
+      <small><i class="dot" style="--c:${catOf(n.cat).color}"></i> ${esc(catOf(n.cat).name)} · ${new Date(n.upd).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${new Date(n.upd).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small></button>`).join('')}</div>`
     : q ? empty('search', 'Aucune note trouvée', 'Essaie un autre mot.') : empty('note', 'Aucune note', 'Garde ici tes idées, tes listes, tes infos importantes.', `<button class="btn primary sm" data-act="newNote" style="margin-top:8px">${ic('plus')} Nouvelle note</button>`);
 }
 
@@ -883,14 +889,160 @@ function bindRTE(sh, ed, onChange) {
   ed.addEventListener('input', onChange);
 }
 
-function noteSheet(id) {
+/* ---------- Catégories et modèles de notes ---------- */
+const DEF_NOTE_CATS = [
+  { id: 'general', name: 'Général', color: '#8e8e93' },
+  { id: 'cfe', name: 'Formation CFE', color: '#5b5bd6' },
+  { id: 'cours', name: 'Cours', color: '#ff9500' }
+];
+function ensureNoteCats() {
+  if (!Array.isArray(S.noteCats) || !S.noteCats.length) S.noteCats = DEF_NOTE_CATS.map(c => ({ ...c }));
+  S.notes.forEach(n => { if (!n.cat || !S.noteCats.some(c => c.id === n.cat)) n.cat = S.noteCats[0].id; });
+}
+ensureNoteCats();
+const catOf = id => (S.noteCats || []).find(c => c.id === id) || { name: 'Général', color: '#8e8e93' };
+
+const H = s => esc(s);
+const chk = items => `<ul class="checklist">${items.map(t => `<li>${H(t)}<br><span style="color:#8e8e93">Obs. : </span></li>`).join('')}</ul>`;
+const fields = items => items.map(t => `<div><b>${H(t)} :</b>&nbsp;</div>`).join('');
+const CFE_SECTIONS = [
+  ['1. Pièces et informations utilisées', [
+    'Avis CFE de l’année téléchargé depuis l’espace professionnel ; PDF conservé au dossier.',
+    'Avis de l’année précédente disponible pour comparaison, si applicable.',
+    'Liste des établissements / SIRET rapprochée du dossier permanent et des données connues.',
+    'Déclarations de création ou de modification (1447-C-SD / 1447-M-SD), si pertinentes, consultées.',
+    'Informations récentes du client : création, transfert, fermeture, changement d’activité ou de locaux recueillies.',
+    'Éléments utiles à l’analyse : bail, surface, affectation des locaux, chiffre d’affaires/recettes de référence.']],
+  ['2. Identification et périmètre', [
+    'Dénomination / nom de l’exploitant cohérent avec le dossier.',
+    'SIREN et SIRET figurant sur l’avis rapprochés des données de l’entreprise.',
+    'Adresse et commune d’imposition cohérentes avec l’établissement concerné.',
+    'Activité / établissement imposé cohérent avec la situation réelle connue.',
+    'Nombre d’avis et d’établissements : absence d’oubli ou de double imposition apparente.',
+    'Établissement secondaire, fermé ou transféré : traitement fiscal vérifié selon les dates et circonstances.']],
+  ['3. Assujettissement et exonérations', [
+    'Activité exercée à titre habituel et professionnel : assujettissement à la CFE examiné.',
+    'Année de création : exonération de CFE au titre de l’année de création examinée, le cas échéant.',
+    'Année suivant la création : réduction de moitié de la base examinée.',
+    'Cessation / transfert / changement d’exploitant : conséquences et éventuelle réclamation examinées.',
+    'Exonération de droit ou facultative (activité, zone, délibération locale) : conditions, durée et formalités vérifiées.',
+    'Exonération ou réduction antérieure : maintien des conditions vérifié.',
+    'CA / recettes ≤ 5 000 € : exonération de cotisation minimum examinée (pas forcément exonération totale de CFE).']],
+  ['4.1 Base foncière et locaux', [
+    'Locaux / biens passibles de taxe foncière utilisés pour l’activité identifiés.',
+    'Adresse, surface, affectation et conditions d’occupation rapprochées des informations disponibles.',
+    'Valeur locative et éléments de base comparés aux données antérieures ou justificatifs.',
+    'Changement de locaux, surface, usage ou conditions d’occupation analysé.',
+    'Réductions ou abattements de base susceptibles de s’appliquer examinés.']],
+  ['4.2 Cotisation minimum et CA de référence', [
+    'Imposition sur une base minimum identifiée ou écartée.',
+    'CA / recettes HT de la période de référence vérifié (comptabilité ou déclarations fiscales).',
+    'Période de référence correcte (en principe N-2 pour une entreprise existante).',
+    'Tranche de CA et base minimum comparées au barème de l’année et de la collectivité.',
+    'Délibération de la commune / EPCI vérifiée si une anomalie est suspectée.',
+    'Situation particulière (début d’activité, durée d’exploitation, exercice atypique) analysée.']],
+  ['5. Calcul et montant à payer', [
+    'Taux communal et intercommunal comparés à N-1 ; variation significative expliquée.',
+    'Taxes additionnelles / frais de gestion identifiés et cohérents.',
+    'Acompte versé, dégrèvement ou crédit imputé pris en compte dans le solde.',
+    'Montant total / net à payer rapproché des éléments de l’avis.',
+    'Variation N / N-1 calculée et expliquée (base, taux, exonération, établissement, acompte…).',
+    'Date limite de paiement relevée directement sur l’avis.']]
+];
+const NOTE_TEMPLATES = [
+  {
+    id: 'cfe-fiche', name: 'Fiche de contrôle CFE', desc: 'La fiche individuelle complète, à cocher point par point', icon: '📋', cat: 'cfe',
+    title: () => 'Contrôle CFE – ',
+    html: () => `<h2>Identification</h2>${fields(['Campagne', 'Année d’imposition', 'Date de contrôle', 'Collaborateur', 'Réviseur / responsable', 'Client / dénomination', 'SIREN', 'SIRET', 'Adresse de l’établissement', 'Activité', 'Situation (création / actif / cessation / sans activité)', 'Avis n° / référence', 'Montant net à payer', 'Échéance figurant sur l’avis'])}
+      <blockquote>Coche une ligne quand le point est <b>conforme</b>. Écris « À vérifier » ou « N/A » dans Obs. sinon.</blockquote>
+      ${CFE_SECTIONS.map(([t, items]) => `<h2>${H(t)}</h2>${chk(items)}`).join('')}
+      <h2>6. Anomalies et décision</h2>
+      <ol><li><b>Anomalie :</b> <br><b>Cause probable :</b> <br><b>Action / pièce :</b> <br><b>Responsable / échéance :</b> </li></ol>
+      <blockquote>Une réclamation ne suspend pas automatiquement l’exigibilité. Sursis de paiement : vérifier conditions, demande expresse et suivi.</blockquote>
+      <h2>7. Conclusion</h2>
+      <ul class="checklist"><li>Avis cohérent – transmission autorisée</li><li>Transmission possible avec réserve / information au client</li><li>Avis bloqué – anomalie à résoudre avant transmission</li><li>Avis non disponible – suivi SIE / espace professionnel</li></ul>
+      ${fields(['Montant à communiquer', 'Échéance de paiement', 'Mode de paiement (prélèvement / mensualisation / en ligne / à confirmer)', 'Information particulière au client', 'Date d’envoi au client'])}
+      <h2>8. Traçabilité et classement</h2>
+      <ul class="checklist"><li>Avis CFE original enregistré dans le dossier fiscal de l’exercice</li><li>Fiche de contrôle complétée et archivée</li><li>Comparatif N / N-1 et justificatifs conservés</li><li>Échanges SIE / réclamation archivés, le cas échéant</li><li>Courriel d’envoi et preuve de transmission archivés</li><li>Statut mis à jour dans le tableau de pilotage</li></ul>`
+  },
+  {
+    id: 'cfe-formation', name: 'Notes de formation CFE', desc: 'Prise de notes rapide pendant la formation, rangée par thème', icon: '🎓', cat: 'cfe',
+    title: () => `Formation CFE – ${fmt(todayK(), { day: 'numeric', month: 'long' })}`,
+    html: () => `${fields(['Formateur', 'Date'])}
+      <h2>Pièces et dossier</h2><ul><li> </li></ul>
+      <h2>Identification et périmètre</h2><ul><li> </li></ul>
+      <h2>Assujettissement et exonérations</h2><ul><li> </li></ul>
+      <h2>Base d’imposition et cotisation minimum</h2><ul><li> </li></ul>
+      <h2>Calcul, taux et montant à payer</h2><ul><li> </li></ul>
+      <h2>Anomalies, réclamation, sursis de paiement</h2><ul><li> </li></ul>
+      <h2>Exemples vus en formation</h2><ol><li> </li></ol>
+      <h2>Questions à poser</h2><ul class="checklist"><li> </li></ul>
+      <h2>À retenir</h2><blockquote> </blockquote>`
+  },
+  {
+    id: 'cours', name: 'Prise de notes de cours', desc: 'Plan, définitions, exemples et points à retenir', icon: '📚', cat: 'cours',
+    title: () => `Cours du ${fmt(todayK(), { day: 'numeric', month: 'long' })}`,
+    html: () => `${fields(['Matière', 'Chapitre'])}<h2>Plan</h2><ol><li> </li></ol><h2>Définitions</h2><ul><li> </li></ul><h2>Exemples</h2><ul><li> </li></ul><h2>À retenir</h2><blockquote> </blockquote><h2>À revoir</h2><ul class="checklist"><li> </li></ul>`
+  }
+];
+
+function newNoteSheet() {
+  const cat = ui.noteCat && ui.noteCat !== 'all' ? ui.noteCat : null;
+  openSheet(`<div class="sh-head"><button class="btn ghost" data-close>Annuler</button><h3>Nouvelle note</h3><span></span></div>
+    <div class="sh-body tpl-list">
+      <button class="tpl" data-t=""><span class="tpl-ic">📝</span><div><b>Note vide</b><small>Une page blanche</small></div></button>
+      <h4 class="tpl-sub">Modèles</h4>
+      ${NOTE_TEMPLATES.map(t => `<button class="tpl" data-t="${t.id}"><span class="tpl-ic">${t.icon}</span><div><b>${esc(t.name)}</b><small>${esc(t.desc)} · ${esc(catOf(t.cat).name)}</small></div>${ic('right')}</button>`).join('')}
+    </div>`, sh => {
+    sh.addEventListener('click', e => {
+      const b = e.target.closest('[data-t]'); if (!b) return;
+      const t = NOTE_TEMPLATES.find(x => x.id === b.dataset.t);
+      if (!t) return noteSheet(null, { cat: cat || S.noteCats[0].id });
+      if (!S.noteCats.some(c => c.id === t.cat)) S.noteCats.push({ ...DEF_NOTE_CATS.find(c => c.id === t.cat) });
+      const html = cleanHTML(t.html().replace(/>\s+</g, '><'));
+      const n = { id: uid(), title: t.title(), html, body: '', color: '', pin: false, cat: cat || t.cat, upd: Date.now() };
+      const tmp = document.createElement('div'); tmp.innerHTML = html; n.body = tmp.textContent.trim();
+      S.notes.push(n); save();
+      noteSheet(n.id, { focusTitle: true });
+    });
+  });
+}
+function noteCatSheet(id) {
+  const src = id ? S.noteCats.find(c => c.id === id) : null;
+  const c = src ? { ...src } : { name: '', color: COLORS[(S.noteCats.length * 3) % COLORS.length] };
+  openSheet(`<div class="sh-head"><button class="btn ghost" data-close>Annuler</button><h3>${id ? 'Modifier la catégorie' : 'Nouvelle catégorie'}</h3><button class="btn primary sm" id="cSave">${id ? 'Enregistrer' : 'Créer'}</button></div>
+    <div class="sh-body">
+      <input class="big" id="cN" placeholder="Nom (ex : Formation CFE)" value="${esc(c.name)}" maxlength="30" autocomplete="off">
+      <div class="field"><label>${ic('palette')} Couleur</label><div class="swatches" id="cC">${COLORS.map(x => `<button type="button" class="sw ${c.color === x ? 'on' : ''}" style="--c:${x}" data-c="${x}" aria-label="Couleur"></button>`).join('')}</div></div>
+      ${id && S.noteCats.length > 1 ? `<button class="btn danger wide" id="cDel">${ic('trash')} Supprimer la catégorie</button><small style="color:var(--muted);text-align:center">Ses notes sont déplacées dans « ${esc(S.noteCats.find(x => x.id !== id).name)} ».</small>` : ''}
+    </div>`, sh => {
+    $('#cC', sh).addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; c.color = b.dataset.c; $$('#cC .sw', sh).forEach(x => x.classList.toggle('on', x === b)); });
+    const doSave = () => {
+      const name = $('#cN', sh).value.trim(); if (!name) return shake($('#cN', sh));
+      if (src) Object.assign(src, { name, color: c.color }); else { const nid = uid(); S.noteCats.push({ id: nid, name, color: c.color }); ui.noteCat = nid; }
+      save(); closeSheet(true); render(); toast(src ? 'Catégorie modifiée' : 'Catégorie créée');
+    };
+    $('#cSave', sh).addEventListener('click', doSave);
+    $('#cN', sh).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSave(); } });
+    $('#cDel', sh)?.addEventListener('click', () => {
+      if (!confirm(`Supprimer la catégorie « ${src.name} » ?`)) return;
+      S.noteCats = S.noteCats.filter(x => x !== src); S.notes.forEach(n => { if (n.cat === src.id) n.cat = S.noteCats[0].id; });
+      if (ui.noteCat === src.id) ui.noteCat = 'all';
+      save(); closeSheet(true); render(); toast('Catégorie supprimée');
+    });
+    setTimeout(() => $('#cN', sh).focus(), 60);
+  });
+}
+
+function noteSheet(id, opt = {}) {
   let n = id ? S.notes.find(x => x.id === id) : null;
   if (id && !n) return;
-  const draft = n ? { ...n } : { title: '', body: '', color: '', pin: false };
+  const draft = n ? { ...n } : { title: '', body: '', color: '', pin: false, cat: opt.cat || S.noteCats[0].id };
   openSheet(`
     <div class="sh-head"><button class="btn ghost" id="nPin">${ic('pin')} ${draft.pin ? 'Désépingler' : 'Épingler'}</button><h3>${id ? 'Note' : 'Nouvelle note'}</h3><button class="btn primary sm" data-close>OK</button></div>
     ${rteToolbar()}
     <div class="sh-body note-body">
+      <div class="ncatrow">${ic('folder')}<select id="nK" aria-label="Catégorie">${S.noteCats.map(c => `<option value="${c.id}" ${draft.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
       <input class="big" id="nT" placeholder="Titre" value="${esc(draft.title)}" autocomplete="off">
       <div class="rte" id="nB" contenteditable="true" spellcheck="true" data-ph="Écris ici…">${noteHTML(draft)}</div>
       <div class="field"><label>${ic('palette')} Couleur</label><div class="swatches" id="nC">${NOTE_COLORS.map(c => `<button type="button" class="sw ${draft.color === c ? 'on' : ''}" style="--c:${c || 'var(--line2)'}" data-c="${c}" aria-label="${c ? 'Couleur' : 'Sans couleur'}"></button>`).join('')}</div></div>
@@ -898,12 +1050,15 @@ function noteSheet(id) {
     </div>`, sh => {
     const sync = () => {
       const ed = $('#nB', sh);
+      draft.cat = $('#nK', sh).value;
       draft.title = $('#nT', sh).value; draft.html = cleanHTML(ed.innerHTML); draft.body = ed.innerText.replace(/\n{3,}/g, '\n\n').trim();
       ed.classList.toggle('empty', !draft.body && !/<(li|hr)/i.test(draft.html));
       if (!n && (draft.title.trim() || draft.body.trim())) { n = { id: uid(), ...draft, upd: Date.now() }; S.notes.push(n); }
       if (n) { Object.assign(n, draft, { upd: Date.now() }); save(); }
     };
     $('#nT', sh).addEventListener('input', sync);
+    $('#nK', sh).addEventListener('change', sync);
+    if (opt.focusTitle) setTimeout(() => { const t = $('#nT', sh); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 80);
     $('#nT', sh).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#nB', sh).focus(); } });
     bindRTE(sh, $('#nB', sh), sync);
     $('#nB', sh).classList.toggle('empty', !(draft.body || '').trim());
@@ -1003,9 +1158,12 @@ const ACT = {
   goDay: el => { ui.f = { ...ui.f, when: 'all', q: '' }; ui.day = el.dataset.k; taskSheetList(el.dataset.k); },
   newSlot: el => { const k = el.dataset.k || ui.day; slotSheet(null, k ? { day: wd(k), date: k } : {}); },
   editSlot: el => slotSheet(el.dataset.id),
-  newNote: () => noteSheet(null),
+  newNote: () => newNoteSheet(),
+  noteCat: el => { ui.noteCat = el.dataset.v; render(); },
+  newNoteCat: () => noteCatSheet(null),
+  editNoteCat: el => noteCatSheet(el.dataset.id),
   editNote: el => noteSheet(el.dataset.id),
-  fab: () => ({ planning: () => slotSheet(null, ui.day ? { day: wd(ui.day), date: ui.day } : {}), notes: () => noteSheet(null) }[ui.view] || (() => taskSheet(null, ui.view === 'today' ? { due: todayK() } : {})))(),
+  fab: () => ({ planning: () => slotSheet(null, ui.day ? { day: wd(ui.day), date: ui.day } : {}), notes: () => newNoteSheet() }[ui.view] || (() => taskSheet(null, ui.view === 'today' ? { due: todayK() } : {})))(),
   setTheme: el => { S.set.theme = el.dataset.v; save(); render(); },
   setAccent: el => { S.set.accent = el.dataset.v; save(); render(); },
   export: () => {
@@ -1072,7 +1230,7 @@ document.addEventListener('change', e => {
         if (!d || d.v !== 2 || !Array.isArray(d.tasks)) throw new Error('format');
         if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
         S = d; S.set = { ...DEF_SET, ...(S.set || {}) }; ['lists', 'tasks', 'slots', 'notes'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
-        save(); render(); toast('Sauvegarde importée');
+        ensureNoteCats(); save(); render(); toast('Sauvegarde importée');
       } catch (err) { toast('Ce fichier n’est pas une sauvegarde Bloc Note'); }
     };
     r.readAsText(t.files[0]); t.value = '';
