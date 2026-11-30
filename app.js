@@ -1256,6 +1256,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'fq' && window.BNFormation) { BNFormation.input(e); return; }
+  if (t.closest && t.closest('.fcalc') && window.BNFormation) { BNFormation.calcInput(e); return; }
   if (t.id === 'tq') { ui.f.q = t.value; renderTaskList(true); }
   else if (t.id === 'nq') { ui.noteQ = t.value; renderNotes(); }
   else if (t.id === 'sName') { S.set.name = t.value.trim(); save(); }

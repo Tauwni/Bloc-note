@@ -302,6 +302,92 @@
     }
   ];
 
+  /* ---------- Fiche de calculs avec calculatrices ---------- */
+  const eur = n => isFinite(n) ? n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : '—';
+  const pct = n => isFinite(n) ? n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' %' : '—';
+  const inp = (k, label, val = '', suf = '€', type = 'number') => `<label class="ci"><span>${label}</span><span class="cin"><input type="${type}" inputmode="decimal" step="any" data-k="${k}" value="${val}">${suf ? `<i>${suf}</i>` : ''}</span></label>`;
+  const calc = (id, inputs) => `<div class="fcalc" data-calc="${id}"><b class="fct">🧮 Calculatrice</b><div class="cgrid">${inputs}</div><div class="cres" data-res></div></div>`;
+  const F = f => `<div class="fformula">${f}</div>`;
+  const CALCS = {
+    cfe: v => { const base = Math.max(v.vl || 0, v.ca > 5000 ? (v.bm || 0) : 0) * (v.crea ? 0.5 : 1), c = base * (v.taux || 0) / 100; return `Base retenue : <b>${eur(base)}</b>${v.ca > 5000 && (v.bm || 0) > (v.vl || 0) ? ' (base minimum)' : ''}<br>CFE (hors frais) : <b>${eur(c)}</b>`; },
+    var: v => { const d = (v.n || 0) - (v.n1 || 0), p = v.n1 ? d / v.n1 * 100 : NaN; const a = Math.abs(p); return `Écart : <b>${eur(d)}</b> · Variation : <b>${pct(p)}</b><br>${isFinite(p) ? (a >= 20 ? '🔴 Variation forte : à expliquer avant envoi' : a >= 10 ? '🟠 Variation notable : chercher la cause' : '🟢 Variation faible') : ''}<br><small>Seuils 10 % / 20 % : seuils d’alerte internes, pas légaux.</small>`; },
+    acfe: v => { const n1 = v.n1 || 0; return n1 >= 3000 ? `Acompte de juin : <b>${eur(n1 / 2)}</b> (50 % de la CFE N-1)` : `CFE N-1 < 3 000 € : <b>pas d’acompte</b>.`; },
+    is: v => { const b = v.b || 0, seuil = v.s || 42500, r = v.pme ? Math.min(b, seuil) : 0, n = Math.max(0, b - r), is = r * 0.15 + n * 0.25; return `Part à 15 % : ${eur(r)} → ${eur(r * 0.15)}<br>Part à 25 % : ${eur(n)} → ${eur(n * 0.25)}<br>IS : <b>${eur(is)}</b>`; },
+    pro: v => { const r = (v.b || 0) * 12 / (v.m || 12); return `Bénéfice ramené à 12 mois : <b>${eur(r)}</b>`; },
+    acpt: v => { const is = v.is || 0; return is < 3000 ? `IS de référence < 3 000 € : <b>pas d’acompte</b>, tout au solde.` : `Chaque acompte : <b>${eur(is / 4)}</b><br>Total des 4 acomptes : ${eur(is)}`; },
+    regul: v => { const a2 = (v.isn || 0) / 2 - (v.a1 || 0); return `2e acompte = ${eur(v.isn || 0)} × 50 % − ${eur(v.a1 || 0)} = <b>${eur(a2)}</b>${a2 < 0 ? '<br>Négatif : le 1er acompte a été trop élevé, rien à verser au 2e (excédent imputé ensuite).' : ''}`; },
+    solde: v => { const s = (v.is || 0) - (v.ac || 0) - (v.ci || 0); return s >= 0 ? `Solde à payer : <b>${eur(s)}</b> (2572)` : `Excédent à récupérer : <b>${eur(-s)}</b>`; },
+    css: v => { const is = v.is || 0, c = Math.max(0, is - 763000) * 0.033; return c ? `Contribution sociale : <b>${eur(c)}</b><br>Acompte trimestriel : ${eur(c / 4)}` : `IS ≤ 763 000 € : <b>pas de contribution sociale</b>.`; },
+    mod: v => { const ok = (v.ac || 0) >= (v.est || 0), lim = (v.ac || 0) * 1.1; return `${ok ? '🟢 Acomptes versés ≥ IS estimé : dispense possible du prochain acompte.' : '🔴 Acomptes versés < IS estimé : il faut continuer à verser.'}<br>Si l’IS réel dépasse <b>${eur(lim)}</b> (acomptes + 10 %), risque de majoration de 5 % + intérêts.`; },
+    pen: v => { const m = v.m || 0, maj = (v.s || 0) * 0.05, int = (v.s || 0) * 0.002 * m; return `Majoration 5 % : ${eur(maj)}<br>Intérêts (0,20 % × ${m} mois) : ${eur(int)}<br>Total pénalités : <b>${eur(maj + int)}</b>`; },
+    cal: v => {
+      if (!v.d) return 'Indique la date de clôture.';
+      const end = new Date(v.d + 'T12:00'); if (isNaN(end)) return '—';
+      const start = new Date(end); start.setFullYear(end.getFullYear() - 1); start.setDate(start.getDate() + 1);
+      const f = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+      const at = (m) => { const d = new Date(start.getFullYear(), start.getMonth() + m - 1, 15, 12); return f(d); };
+      const solde = end.getMonth() === 11 ? new Date(end.getFullYear() + 1, 4, 15, 12) : new Date(end.getFullYear(), end.getMonth() + 4, 15, 12);
+      return `Exercice de 12 mois se terminant le ${f(end)} :<br>1er acompte : <b>${at(3)}</b><br>2e acompte : <b>${at(6)}</b><br>3e acompte : <b>${at(9)}</b><br>4e acompte : <b>${at(12)}</b><br>Solde : <b>${f(solde)}</b><br><small>Si la date tombe un week-end ou un jour férié : report au jour ouvré suivant.</small>`;
+    }
+  };
+  const CALC_COURSE = {
+    id: 'calc', title: 'Fiche de calculs CFE et IS', short: 'Calculs', icon: '🧮', color: '#ff9500',
+    intro: 'Toutes les formules à connaître, avec un exemple et une calculatrice pour chacune.',
+    chapters: [
+      { t: 'CFE 1. Le montant de la CFE', h: `${F('CFE = <b>base retenue × taux</b> (+ frais de gestion)')}
+        <p>Base retenue = la plus grande entre la <b>valeur locative</b> et la <b>base minimum</b> (sauf si CA N-2 ≤ 5 000 €). L’année qui suit la création, la base est <b>divisée par 2</b>.</p>
+        <div class="fbox ex"><b>🧮 Exemple</b>Valeur locative 1 200 €, base minimum de la commune 900 €, taux 25 % → base 1 200 € → CFE = <b>300 €</b>.</div>
+        ${calc('cfe', inp('vl', 'Valeur locative', 1200) + inp('bm', 'Base minimum (commune)', 900) + inp('ca', 'CA HT de N-2', 40000) + inp('taux', 'Taux voté', 25, '%') + `<label class="ci cchk"><input type="checkbox" data-k="crea"><span>Année suivant la création (base ÷ 2)</span></label>`)}` },
+      { t: 'CFE 2. La variation N / N-1', h: `${F('Variation (%) = <b>(CFE N − CFE N-1) ÷ CFE N-1 × 100</b>')}
+        <div class="fbox ex"><b>🧮 Exemple</b>820 € → 1 040 € : (1 040 − 820) ÷ 820 × 100 = <b>+26,8 %</b> → à expliquer.</div>
+        ${calc('var', inp('n1', 'CFE N-1', 820) + inp('n', 'CFE N', 1040))}` },
+      { t: 'CFE 3. L’acompte de CFE', h: `${F('Si CFE N-1 ≥ 3 000 € : acompte de juin = <b>50 % de la CFE N-1</b>')}
+        <p>Le solde est ensuite payé à l’échéance de décembre.</p>
+        ${calc('acfe', inp('n1', 'CFE de l’année précédente', 4200))}` },
+      { t: 'IS 1. Calculer l’impôt sur les sociétés', h: `${F('IS = <b>part réduite × 15 %</b> + <b>reste du bénéfice × 25 %</b>')}
+        <p>Le taux réduit de 15 % s’applique jusqu’à <b>42 500 €</b> de bénéfice pour les PME éligibles (seuil à vérifier pour l’année).</p>
+        <div class="fbox ex"><b>🧮 Exemple</b>Bénéfice 100 000 € : 42 500 × 15 % = 6 375 € + 57 500 × 25 % = 14 375 € → IS = <b>20 750 €</b>.</div>
+        ${calc('is', inp('b', 'Bénéfice imposable', 100000) + inp('s', 'Seuil du taux réduit', 42500) + `<label class="ci cchk"><input type="checkbox" data-k="pme" checked><span>PME éligible au taux réduit</span></label>`)}` },
+      { t: 'IS 2. Ramener un exercice à 12 mois', h: `${F('Bénéfice sur 12 mois = <b>bénéfice × 12 ÷ durée de l’exercice (en mois)</b>')}
+        <div class="fbox ex"><b>🧮 Exemple</b>90 000 € sur 18 mois → 90 000 × 12 ÷ 18 = <b>60 000 €</b>.</div>
+        ${calc('pro', inp('b', 'Bénéfice de l’exercice', 90000) + inp('m', 'Durée de l’exercice', 18, 'mois'))}` },
+      { t: 'IS 3. Le montant d’un acompte', h: `${F('Acompte = <b>IS de référence ÷ 4</b> &nbsp;·&nbsp; seulement si IS de référence ≥ 3 000 €')}
+        ${calc('acpt', inp('is', 'IS de référence', 20750))}` },
+      { t: 'IS 4. Régulariser au 2e acompte', h: `<p>Quand le 1er acompte a été calculé sur l’avant-dernier exercice (N-2), on corrige au 2e :</p>
+        ${F('2e acompte = <b>IS du dernier exercice × 50 %</b> − <b>1er acompte versé</b>')}
+        <div class="fbox ex"><b>🧮 Exemple</b>1er acompte versé (sur N-2) : 4 000 €. IS du dernier exercice : 20 000 €. 2e acompte = 10 000 − 4 000 = <b>6 000 €</b>. Puis 3e et 4e : 5 000 € chacun.</div>
+        ${calc('regul', inp('isn', 'IS du dernier exercice clos', 20000) + inp('a1', '1er acompte déjà versé', 4000))}` },
+      { t: 'IS 5. Le calendrier des acomptes', h: `<p>Acomptes le <b>15 du 3e, 6e, 9e et 12e mois</b> de l’exercice. Solde le <b>15 du 4e mois</b> après la clôture (<b>15 mai</b> pour une clôture au 31 décembre).</p>
+        ${calc('cal', inp('d', 'Date de clôture', '2026-12-31', '', 'date'))}` },
+      { t: 'IS 6. Le solde ou l’excédent', h: `${F('Solde = <b>IS réel − acomptes versés − crédits d’impôt</b>')}
+        <p>Positif : on paie le solde (2572). Négatif : excédent remboursé ou imputé sur le prochain acompte.</p>
+        ${calc('solde', inp('is', 'IS réel de l’exercice', 18000) + inp('ac', 'Acomptes versés', 20000) + inp('ci', 'Crédits d’impôt imputables', 0))}` },
+      { t: 'IS 7. Peut-on moduler ?', h: `${F('Dispense possible si <b>acomptes déjà versés ≥ IS estimé de l’exercice</b>')}
+        <p>Risque : si l’IS réel dépasse de plus de <b>10 %</b> les acomptes versés → majoration de 5 % + intérêts de retard.</p>
+        ${calc('mod', inp('ac', 'Acomptes déjà versés', 15000) + inp('est', 'IS estimé de l’exercice', 14000))}` },
+      { t: 'IS 8. La contribution sociale', h: `${F('Contribution sociale = <b>3,3 % × (IS − 763 000 €)</b>')}
+        ${calc('css', inp('is', 'IS de l’exercice', 1000000))}` },
+      { t: 'Pénalités de retard', h: `${F('Pénalités = <b>somme due × 5 %</b> + <b>somme due × 0,20 % × nombre de mois de retard</b>')}
+        <div class="fbox ex"><b>🧮 Exemple</b>Acompte de 5 000 € payé avec 2 mois de retard : 250 € + 20 € = <b>270 €</b>.</div>
+        ${calc('pen', inp('s', 'Somme payée en retard', 5000) + inp('m', 'Mois de retard', 2, 'mois'))}` }
+    ],
+    quiz: [
+      ['Bénéfice de 60 000 €, PME : quel IS ?', '42 500 × 15 % + 17 500 × 25 % = 6 375 + 4 375 = 10 750 €.'],
+      ['IS de référence 10 750 € : montant de chaque acompte ?', '10 750 ÷ 4 = 2 687,50 €.'],
+      ['CFE 1 500 € puis 1 800 € : variation ?', '(1 800 − 1 500) ÷ 1 500 = +20 %.'],
+      ['Acomptes versés 12 000 €, IS réel 9 000 € : que se passe-t-il ?', 'Excédent de 3 000 € à récupérer.']
+    ],
+    sources: [['impots.gouv – Acomptes d’IS', 'https://www.impots.gouv.fr/professionnel/questions/puis-je-modifier-mes-acomptes-dimpot-sur-les-societes'], ['Bercy Infos – CFE', 'https://www.economie.gouv.fr/entreprises/gerer-sa-fiscalite-et-ses-impots/autres-impots-et-taxes/tout-savoir-sur-la-cotisation-fonciere-des-entreprises-cfe']]
+  };
+  COURSES.push(CALC_COURSE);
+  function runCalcs(root = document) {
+    root.querySelectorAll('.fcalc').forEach(box => {
+      const v = {};
+      box.querySelectorAll('[data-k]').forEach(i => { v[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.type === 'date' ? i.value : parseFloat(String(i.value).replace(',', '.')); });
+      try { box.querySelector('[data-res]').innerHTML = CALCS[box.dataset.calc](v); } catch (e) { box.querySelector('[data-res]').textContent = '—'; }
+    });
+  }
+
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent.replace(/\s+/g, ' ').trim(); };
   const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -353,7 +439,7 @@
       <p class="fnote">Pour aller plus loin : ${c.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`).join(' · ')}</p>
     </div>`;
   }
-  const view = () => st.course ? course() : home();
+  const view = () => { setTimeout(() => runCalcs(), 0); return st.course ? course() : home(); };
 
   function act(a, el) {
     const c = COURSES.find(x => x.id === (el.dataset.id || st.course));
@@ -379,5 +465,6 @@
     window.BN_render();
     const f = document.getElementById('fq'); if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (x) { /* */ } }
   }
-  window.BNFormation = { view, act, input, list: COURSES };
+  const calcInput = e => { const box = e.target.closest('.fcalc'); if (box) runCalcs(box.parentNode); };
+  window.BNFormation = { view, act, input, calcInput, list: COURSES };
 })();
