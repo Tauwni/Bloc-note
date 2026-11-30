@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bloc Note">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div class="shell">
@@ -24,6 +24,7 @@
       <button data-act="nav" data-nav="tasks"><span data-ic="listc"></span>Tâches<em id="cOpen"></em></button>
       <button data-act="nav" data-nav="planning"><span data-ic="calendar"></span>Emploi du temps</button>
       <button data-act="nav" data-nav="notes"><span data-ic="note"></span>Notes</button>
+      <button data-act="nav" data-nav="formation"><span data-ic="book"></span>Formation</button>
       <button data-act="nav" data-nav="games"><span data-ic="game"></span>Jeux</button>
       <button data-act="nav" data-nav="settings"><span data-ic="settings"></span>Réglages</button>
     </nav>
@@ -38,6 +39,7 @@
   <button data-act="nav" data-nav="tasks"><span data-ic="listc"></span><small>Tâches</small></button>
   <button data-act="nav" data-nav="planning"><span data-ic="calendar"></span><small>Planning</small></button>
   <button data-act="nav" data-nav="notes"><span data-ic="note"></span><small>Notes</small></button>
+  <button data-act="nav" data-nav="formation"><span data-ic="book"></span><small>Formation</small></button>
   <button data-act="nav" data-nav="games"><span data-ic="game"></span><small>Jeux</small></button>
   <button data-act="nav" data-nav="settings"><span data-ic="settings"></span><small>Réglages</small></button>
 </nav>
@@ -46,8 +48,9 @@
 <div id="sheetRoot"></div>
 <div id="toasts" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
-<script src="app.js?v=19"></script>
-<script src="games.js?v=19"></script>
-<script src="sync.js?v=19"></script>
+<script src="app.js?v=20"></script>
+<script src="games.js?v=20"></script>
+<script src="formation.js?v=20"></script>
+<script src="sync.js?v=20"></script>
 </body>
 </html>

@@ -1245,7 +1245,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const fn = ACT[el.dataset.act];
-  if (!fn) return;
+  if (!fn) { if (/^f[A-Z]/.test(el.dataset.act) && window.BNFormation) { e.preventDefault(); BNFormation.act(el.dataset.act, el); } return; }
   if (el.closest('#sheetRoot') && ['editTask', 'toggle'].includes(el.dataset.act)) closeSheet(true);
   fn(el, e);
 });
@@ -1255,6 +1255,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'fq' && window.BNFormation) { BNFormation.input(e); return; }
   if (t.id === 'tq') { ui.f.q = t.value; renderTaskList(true); }
   else if (t.id === 'nq') { ui.noteQ = t.value; renderNotes(); }
   else if (t.id === 'sName') { S.set.name = t.value.trim(); save(); }
@@ -1311,7 +1312,7 @@ function renderSide() {
 }
 function render() {
   applyTheme();
-  const V = { today: vToday, tasks: vTasks, planning: vPlanning, notes: vNotes, settings: vSettings, games: () => (window.BNGames ? BNGames.view() : '') }[ui.view] || vToday;
+  const V = { today: vToday, tasks: vTasks, planning: vPlanning, notes: vNotes, settings: vSettings, games: () => (window.BNGames ? BNGames.view() : ''), formation: () => (window.BNFormation ? BNFormation.view() : '') }[ui.view] || vToday;
   const main = $('#main');
   const sy = $('#ttScroll')?.scrollTop;
   main.innerHTML = V();
@@ -1321,7 +1322,7 @@ function render() {
   if (sameView) $$('.stagger', main).forEach(e => e.classList.toggle('stagger', false));
   if (ui.flash) { const f = ui.flash; setTimeout(() => { if (ui.flash === f) ui.flash = null; }, 50); }
   renderSide();
-  $('.fab').hidden = ui.view === 'settings' || ui.view === 'games';
+  $('.fab').hidden = ['settings', 'games', 'formation'].includes(ui.view);
   if (ui.view === 'tasks') { renderTaskList(sameView && !ui.restagger); ui.restagger = false; }
   if (ui.view === 'notes') renderNotes();
   if (ui.view === 'planning') {
@@ -1337,3 +1338,14 @@ setInterval(() => { if (!sheetOpen() && !document.activeElement?.matches('input,
 
 window.BN_onGameClose = () => { if (ui.view === 'games') render(); };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+window.BN_render = () => render();
+window.BN_addNote = ({ title, html, catName }) => {
+  ensureNoteCats();
+  let cat = S.noteCats.find(c => c.name === catName);
+  if (!cat) { cat = { id: uid(), name: catName, color: '#34c759' }; S.noteCats.push(cat); }
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const n = { id: uid(), title, html, body: tmp.textContent.replace(/\s+/g, ' ').trim(), color: '', pin: false, cat: cat.id, upd: Date.now() };
+  S.notes.push(n); save();
+  toast(`Ajouté dans Notes › ${catName}`, null);
+};
